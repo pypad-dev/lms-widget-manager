@@ -125,7 +125,7 @@ The Host will confirm when data has been successfully written to the database (o
 ### B. Dynamic Resizing
 If the widget's height changes dynamically (e.g., expanding an output box), it can ask the Host to resize the iframe/container so scrollbars don't appear.
 *   **Widget Emits:** `SYNC_HEIGHT`
-*   **Payload:** `{ height: number }` (Height in pixels).
+*   **Payload:** `{ height: number }` (Height in pixels; a finite number, not under the host's least height, 40 px by default). See [SIZING.md](./SIZING.md) for how to measure and report it.
 
 ### C. Reacting to Context (`runMode`)
 The Host will sniff the LMS environment and pass a `runMode` string inside the `LOAD_CONTENT` config payload. The widget should gracefully adapt its UI.

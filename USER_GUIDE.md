@@ -342,26 +342,12 @@ When the user types or alters state within the widget:
 
 To deliver an integrated look without double scrollbars:
 1. **Width Responsibility**: The host page controls widget width. Set your widget style to `width: 100%`.
-2. **Height Responsibility**: The widget should observe its own content height and emit `SYNC_HEIGHT`.
-   **CRITICAL**: Do NOT use `window.addEventListener('resize')` to trigger height sync. Because the host changes the iframe's height, this will create an infinite feedback doom loop where the widget continuously shrinks.
-   Instead, use a `ResizeObserver` on your main content container:
+2. **Height Responsibility**: the widget measures its own content and emits `SYNC_HEIGHT`; the host only applies the number. Read **[SIZING.md](./SIZING.md)** before writing this: measure the body's own box (never `scrollHeight` of the root or of an element that fills the frame, which includes the frame being set), use a `ResizeObserver` with `requestAnimationFrame` (never the window `resize` event or a polling timer), skip changes under about 2 px and repeats, and keep `html` and `body` at automatic height. `reportHeight()` does it:
    ```javascript
-   let lastHeight = 0;
-   const container = document.querySelector('.widget-container'); // Your main wrapper
-   const resizeObserver = new ResizeObserver((entries) => {
-     for (let entry of entries) {
-       const height = entry.target.offsetHeight;
-       if (height !== lastHeight) {
-         lastHeight = height;
-         window.parent.postMessage({
-           type: 'SYNC_HEIGHT',
-           payload: { height }
-         }, '*');
-       }
-     }
-   });
-   resizeObserver.observe(container);
+   import { reportHeight } from 'lms-widget-manager';
+   reportHeight(); // the body's box, to the parent window
    ```
+   The host rejects a height that is not a finite number or is under its least height (`minHeight`, default 40 px).
 
 ---
 
@@ -581,7 +567,7 @@ Here is a complete, copy-pasteable implementation of an `<iframe>` widget:
     const container = document.getElementById('toolbar').parentElement; // body or wrapper
     const resizeObserver = new ResizeObserver((entries) => {
       for (let entry of entries) {
-        const height = entry.target.offsetHeight || entry.target.scrollHeight;
+        const height = entry.target.offsetHeight; // (never scrollHeight: see SIZING.md)
         if (height !== lastHeight) {
           lastHeight = height;
           window.parent.postMessage({

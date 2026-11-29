@@ -11,10 +11,17 @@ import { MoodleContextAdapter } from '../adapters/context/moodle';
 import { showSetupProblem, type SetupProblem } from './setup-problem';
 export type { SetupProblem } from './setup-problem';
 
+/** The least height (px) a frame is given when a widget reports one: see SIZING.md. A report under it (a frame in a hidden tab measures 0) is not obeyed. */
+export const DEFAULT_MIN_HEIGHT = 40;
+
 export interface WidgetControllerOptions {
   config?: Partial<IWidgetConfig>;
   runMode?: RunMode;
   context?: IContextAdapter;
+  /** The least height a reported SYNC_HEIGHT may give the frame. Default 40. A host with its own idea of a usable widget gives its own, and uses the same number wherever it sets a height. */
+  minHeight?: number;
+  /** Called with each height that was applied (an accepted report that changed it), for a host that has more to do than the controller does, so it needs no listener of its own. */
+  onHeight?: (height: number) => void;
 }
 
 /**
@@ -29,6 +36,8 @@ export class WidgetController {
   private config: IWidgetConfig;
   private isErrorState: boolean = false;
   private widgetTarget: HTMLElement | null = null;
+  private minHeight: number;
+  private onHeight?: (height: number) => void;
 
   constructor(
     mountPoint: HTMLElement,
@@ -44,6 +53,10 @@ export class WidgetController {
     this.storage = storage;
     this.messenger = messenger;
     this.context = options.context || new MoodleContextAdapter(this.mountPoint);
+    const attributeMin = Number(this.mountPoint.getAttribute('data-lms-min-height'));
+    const wantedMin = options.minHeight ?? (this.mountPoint.hasAttribute('data-lms-min-height') ? attributeMin : DEFAULT_MIN_HEIGHT);
+    this.minHeight = Number.isFinite(wantedMin) && wantedMin > 0 ? wantedMin : DEFAULT_MIN_HEIGHT;
+    this.onHeight = options.onHeight;
 
     // Detect target element (marked with [data-lms-widget] or fallback to child element)
     this.widgetTarget =
@@ -244,15 +257,18 @@ export class WidgetController {
   }
 
   /**
-   * Handles height synchronization from widgets to eliminate scrollbars.
+   * Handles a height the widget reports (SYNC_HEIGHT; see SIZING.md). The widget measures itself and the host only applies the number, so the number is checked first:
+   * it must be a finite number, not under the least height (a frame in a hidden tab or a collapsed block reports 0, and obeying it makes the frame jump when it is shown
+   * again). The write is idempotent: the same height twice changes nothing and calls nothing.
    */
   private handleSyncHeight(payload: any): void {
-    const height = typeof payload === 'number' ? payload : payload?.height;
-    if (typeof height === 'number' && height > 0) {
-      if (this.widgetTarget) {
-        this.widgetTarget.style.height = `${height}px`;
-      }
-    }
+    const reported = typeof payload === 'number' ? payload : payload?.height;
+    if (typeof reported !== 'number' || !Number.isFinite(reported) || reported < this.minHeight) return;
+    const height = Math.ceil(reported);
+    const value = `${height}px`;
+    if (!this.widgetTarget || this.widgetTarget.style.height === value) return;
+    this.widgetTarget.style.height = value;
+    this.onHeight?.(height);
   }
 
   /**
