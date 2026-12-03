@@ -21,5 +21,5 @@ export const gradingExtension: ManagerExtension = {
 export { ensureGradingToolbar } from './toolbar';
 export { testAnswer, testAllAnswers, summary, outcomeText, type Outcome } from './runner';
 export { ensureAnswerButton } from './answer-button';
-export { commentHtml, pointsOf, score, suggestedMark, type CheckResult, type ChecksAnswer } from './scoring';
+export { commentHtml, earnedOf, pointsOf, reportHtml, score, suggestedMark, type CheckResult, type ChecksAnswer, type MarksReport } from './scoring';
 export type { GradingAdapter, GradingFields } from './adapter';

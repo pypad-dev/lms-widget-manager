@@ -56,6 +56,28 @@ describe('the rules', () => {
     expect(html).toContain('✘ zero &lt;stays&gt; zero (1 point): <code>double(0) should be 0</code>');
   });
 
+  it('counts the part of a check that was earned, never more than it is worth', () => {
+    const marked = { id: 'm', name: 'marks', passed: false, message: '', points: 5, earned: 4.5 };
+    expect(score([marked])).toEqual({ gained: 4.5, possible: 5 });
+    expect(score([{ ...marked, earned: 9 }, { ...marked, earned: -1 }])).toEqual({ gained: 5, possible: 10 });
+    expect(suggestedMark(4.5, 5, 10)).toBe(9);
+  });
+
+  it('writes a marking check\'s marks as an escaped table with hints', () => {
+    const report = { mark: 1.5, out_of: 3, flags: ['EXTRA_LINES'], tests: [
+      { name: 'test_a', earned: 1, points: 1, penalty: 0, outcome: 'passed', why: '', hints: [], waived: false, capped: false },
+      { name: 'test_<b>', earned: 0.5, points: 2, penalty: 0, outcome: 'failed', why: 'wanted <2>', hints: [{ level: 1, text: 'Look <here>' }], waived: false, capped: false },
+      { name: 'test_typo', earned: 0, points: 0, penalty: 1, outcome: 'failed', why: 'typo', hints: [], waived: true, capped: false }] };
+    const html = commentHtml({ checks: [{ id: 'm', name: 'Marking', passed: false, message: 'Mark: 1.5 / 3', points: 3, earned: 1.5, report }], passed: 0, total: 1 });
+    expect(html).toContain('<table');
+    expect(html).toContain('Marks: 1.5 / 3</strong> (flags: EXTRA_LINES)');
+    expect(html).toContain('test_&lt;b&gt;');
+    expect(html).toContain('wanted &lt;2&gt;');
+    expect(html).toContain('Hint 1: Look &lt;here&gt;');
+    expect(html).toContain('waived');
+    expect(html).not.toContain('<code>');
+  });
+
   it('finds the mark, maximum and comment of an answer, and only that answer\'s', () => {
     document.body.innerHTML = answerHtml(1, 1, 10) + answerHtml(2, 1, 5);
     const f = gradingFields(document, 'q2:1_');
@@ -155,8 +177,8 @@ describe('the author\'s tests, and the marker\'s own work', () => {
     const spy = (usage: number) => { const c = fake(usage, 1, CHECKS) as unknown as { control: (op: string, args?: unknown) => Promise<unknown> }; const inner = c.control; c.control = (op, args) => { asked.push(args); return inner(op); }; return c as unknown as WidgetController; };
     await testAnswer(spy(1), document);
     await testAnswer(spy(2), document);
-    expect(asked[0]).toEqual({ tests: '# %% [code] {"id":"t","test":"private"}\nassert 1 == 1 </script>' });
-    expect(asked[1]).toBeUndefined();
+    expect(asked[0]).toEqual({ tests: '# %% [code] {"id":"t","test":"private"}\nassert 1 == 1 </script>', hints: 1 });      // (hints: how much of a marking test's hint ladder the comment may carry)
+    expect(asked[1]).toEqual({ hints: 1 });
   });
 
   it('leaves an answer that already has a mark or a comment as it is, unless asked to replace it', async () => {
@@ -216,7 +238,7 @@ describe('grading is an extension, and names no LMS', () => {
     let asked: unknown;
     const controller = { ...(fake(1, 1, CHECKS) as object), control: async (_op: string, args?: unknown) => { asked = args; return CHECKS; } } as unknown as WidgetController;
     expect(await testAnswer(controller, document, { adapter })).toMatchObject({ status: 'marked' });
-    expect(asked).toEqual({ tests: 'PAYLOAD' });
+    expect(asked).toEqual({ tests: 'PAYLOAD', hints: 1 });
     expect(calls).toEqual(['mark 2', 'comment']);                                    // (1 of 2 points of 4)
   });
 

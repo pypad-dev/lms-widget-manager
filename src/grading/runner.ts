@@ -30,6 +30,9 @@ export interface RunOptions {
 }
 
 /** Tests one answer and fills in its fields. */
+/** How much of a marking test's hint ladder goes in the comment a student reads: where to look, not the answer. */
+const COMMENT_HINTS = 1;
+
 export async function testAnswer(controller: WidgetController, doc: Document, options: { replace?: boolean; commentsOnly?: boolean; adapter?: GradingAdapter } = {}): Promise<Outcome> {
   const adapter = options.adapter ?? moodleGradingAdapter;
   const mount = controller.getMountPoint();
@@ -40,7 +43,7 @@ export async function testAnswer(controller: WidgetController, doc: Document, op
   if (!options.replace && adapter.hasWork(fields, options.commentsOnly ? 'comment' : undefined)) return { status: 'kept' };     // (the marker's own work is not written over)
   let answer: ChecksAnswer;
   try {
-    answer = (await controller.control('checks', tests ? { tests } : undefined)) as ChecksAnswer;
+    answer = (await controller.control('checks', { ...(tests ? { tests } : {}), hints: COMMENT_HINTS })) as ChecksAnswer;
   } catch (error) {
     return { status: 'failed', reason: error instanceof Error ? error.message : String(error) };
   }

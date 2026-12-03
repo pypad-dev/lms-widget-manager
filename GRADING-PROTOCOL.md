@@ -74,7 +74,7 @@ cannot, or whose sealed block is missing or changed, answers with an error, neve
   | `sealed` | what the widget holds, sealed, opened with the key |
   | `remote` | a service, by `ref` |
 
-- `items`: one for each test or rule, in order. `id` and `message` are optional; `points` defaults to 1 (0 or more).
+- `items`: one for each test or rule, in order. `id` and `message` are optional; `points` defaults to 1 (0 or more). An item may carry `earned` (the part of its points a failed item earned, 0 to `points`: partial marks, counted in the mark) and `report` (`{ mark, out_of, flags, tests: [{ name, earned, points, penalty, outcome, why, hints: [{ level, text }], waived, capped }] }`: the item's marks test by test, which the comment shows as a table). A request may say `hints` (0 to 3): how many levels of each test's hint ladder to put in `report` (the manager asks for 1: where to look, not the answer).
 - A widget with one score and no items sends `score: { gained, possible }` instead.
 - `note`: optional plain text, a line for the marker.
 - No HTML. The manager shows only text it escapes.
@@ -83,7 +83,7 @@ cannot, or whose sealed block is missing or changed, answers with an error, neve
 
 - **Mark** = points of the items passed ÷ points of all items × the question's maximum mark, to two decimal places (Moodle's precision for a manual mark). From `score` when there are no items.
   An answer with no items and no `score` is "had no tests" and is left alone.
-- **Comment** = a first line that says it was suggested, and from where (`testsFrom`), then each item, passed or not, with its points and the message of one that failed, then `note`.
+- **Comment** = a first line that says it was suggested, and from where (`testsFrom`), then each item, passed or not, with its points and the message of one that failed (an item with a `report` shows its table instead), then `note`.
   (`Suggested from the author's tests: 1 of 2 passed (1 of 4 points).` or `Suggested from the question's own tests (public and protected; no private tests were used): …`)
 - **A mark or comment already in the box is left as it is**; the summary says how many. A tick, *Replace what is there*, writes over them.
 - **Fill in:** *Marks and comments* or *Comments only* (a select in the bar, remembered in this browser). *Comments only* writes the comment and never touches the mark box; a mark already there is
