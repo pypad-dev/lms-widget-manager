@@ -144,6 +144,12 @@ On a marker's grading page (`runMode: 'grade'`: Moodle's *Manual grading* report
 *   **Widget Emits:** `PYPAD_CONTROL_RESULT` with payload `{ id, ok: true, value: { checks: [{ id, name, passed, points, message }], passed, total } }`, or `{ id, ok: false, error }` (a sentence)
 *   A widget that does not answer is shown as *could not be run* after five minutes; one with no checks (`total: 0`) is left alone. (`src/grading/` (scoring, runner, toolbar: an extension the entry file registers, switched off on a page by `data-lms-grading="off"`) and Moodle's side in `src/adapters/grading/moodle.ts`; tests in `tests/grading.test.ts`. PyPad's side: its `docs/CONTROL.md` and `docs/GRADING.md`.)
 
+### Extensions: a widget's own start message
+
+An extension (`registerExtension`, `src/core/extensions.ts`) may start the widgets it knows with a message of their own kind, in place of `LOAD_CONTENT`: `startMessage(controller, content, config)` returns `{ type, payload }`, or `null` for a widget it does not know. `content` is the answer as stored, already decoded; `config` has `runMode` and `isReadOnly`. The core calls it wherever it would send `LOAD_CONTENT` (on start, on `REQUEST_CONTENT`, `setContent`, `updateConfig`), and falls back to `LOAD_CONTENT` when no extension knows the widget or the messenger has no `send`. The manager stays free of what is in the message: the extension (shipped by the widget, not here) builds it.
+
+A widget's loader usually loads the manager itself, after the widget's frame may already have said it is ready, so an extension registered after loading could miss the first widget. Set it out first: `window.LMSWidgetManagerExtensions = [extension]`. The manager registers what is queued there when it starts, and anything pushed later at once. PyPad's loader does this (its `docs/COMPOSITION.md`).
+
 ## 4. Example: A Native DOM "SDK" Wrapper
 
 If you want to turn a simple <textarea> embedded directly in the question into a compliant widget (bypassing the need for an external iframe), you use CustomEvents instead of postMessage:

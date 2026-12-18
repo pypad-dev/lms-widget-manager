@@ -3,7 +3,7 @@ import { DEFAULT_ANSWER_FORMAT, isAnswerFormat } from './adapters/storage/answer
 import { MoodleTextareaAdapter } from './adapters/storage/moodle-textarea';
 import { IframeMessengerAdapter } from './adapters/messenger/iframe';
 import { DOMEventMessengerAdapter } from './adapters/messenger/web-component';
-import { registerExtension, notifyWidgetReady } from './core/extensions';
+import { registerExtension, registerQueuedExtensions, notifyWidgetReady } from './core/extensions';
 import { gradingExtension } from './grading';
 import { WidgetController } from './core/widget-controller';
 import { SETUP_PROBLEMS, showSetupProblem } from './core/setup-problem';
@@ -17,12 +17,14 @@ export { DOMEventMessengerAdapter, WebComponentMessengerAdapter } from './adapte
 export { MoodleContextAdapter, htmlAnswerBoxProblem } from './adapters/context/moodle';
 export { WidgetController, DEFAULT_MIN_HEIGHT } from './core/widget-controller';
 export { reportHeight, type ReportHeightOptions } from './widget-client/report-height';
-export { registerExtension, type ManagerExtension, type ManagerContext } from './core/extensions';
+export { registerExtension, startMessageFor, type ManagerExtension, type ManagerContext, type WidgetMessage } from './core/extensions';
 export { gradingExtension, ensureGradingToolbar, ensureAnswerButton, testAnswer, testAllAnswers, summary, outcomeText, commentHtml, pointsOf, score, suggestedMark, type Outcome, type CheckResult, type ChecksAnswer, type GradingAdapter, type GradingFields } from './grading';
 export { moodleGradingAdapter, fieldPrefix, answerPrefix, gradingFields, authorNotebookIn, hasText, writeComment } from './adapters/grading/moodle';
 
 // The extensions this build has: take a line out and its feature is gone from the bundle
 registerExtension(gradingExtension);
+// Extensions a widget's loader set out before loading this (window.LMSWidgetManagerExtensions)
+registerQueuedExtensions();
 export { SETUP_PROBLEMS, showSetupProblem, type SetupProblem } from './core/setup-problem';
 
 /**

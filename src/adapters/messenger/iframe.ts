@@ -95,6 +95,11 @@ export class IframeMessengerAdapter implements IMessengerAdapter {
   /**
    * Pushes initial data and configuration down to the widget.
    */
+  /** Sends a message as it is (an extension's start message). */
+  public send(message: { type: string; payload?: unknown }): void {
+    this.post(message as Record<string, unknown>);
+  }
+
   public sendLoadContent(content: string, config: IWidgetConfig): void {
     this.post({
       type: WidgetMessageTypes.LOAD_CONTENT,

@@ -100,6 +100,11 @@ export interface IMessengerAdapter {
   sendLoadContent(content: string, config: IWidgetConfig): void;
 
   /**
+   * Sends a message of a widget's own kind as it is (an extension's start message: src/core/extensions.ts). A messenger that cannot leaves it out, and the core sends LOAD_CONTENT.
+   */
+  send?(message: { type: string; payload?: unknown }): void;
+
+  /**
    * Pushes a snippet of content to be inserted at the widget's current cursor position.
    */
   sendInsertContent(content: string): void;

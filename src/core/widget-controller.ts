@@ -1,3 +1,4 @@
+import { startMessageFor } from './extensions';
 import {
   IContextAdapter,
   IMessengerAdapter,
@@ -102,7 +103,7 @@ export class WidgetController {
    */
   public updateConfig(newConfig: Partial<IWidgetConfig>): void {
     this.config = { ...this.config, ...newConfig };
-    this.messenger.sendLoadContent(this.storage.load(), this.config);
+    this.sendStart(this.storage.load());
   }
 
   public getConfig(): IWidgetConfig {
@@ -139,7 +140,7 @@ export class WidgetController {
     }
 
     // Push to the widget to update its editor
-    this.messenger.sendLoadContent(content, this.config);
+    this.sendStart(content);
 
     // Save to local storage so it syncs with the LMS immediately
     return this.storage.save(content);
@@ -165,13 +166,20 @@ export class WidgetController {
     return true;
   }
 
+  /** Starts the widget with this answer: an extension's own start message for a widget it knows, else LOAD_CONTENT. */
+  private sendStart(content: string): void {
+    const message = this.messenger.send ? startMessageFor(this, content, this.config) : null;
+    if (message) this.messenger.send!(message);
+    else this.messenger.sendLoadContent(content, this.config);
+  }
+
   private init(): void {
     this.cleanupPlaceholderUI();
     this.setupMessengerListeners();
 
     // Phase 1: Push initial load data to messenger
     const initialContent = this.storage.load();
-    this.messenger.sendLoadContent(initialContent, this.config);
+    this.sendStart(initialContent);
 
     // Watch for DOM disconnections of the storage target
     if (this.storage.onDisconnect) {
@@ -204,7 +212,7 @@ export class WidgetController {
       switch (type) {
         case WidgetMessageTypes.REQUEST_CONTENT: {
           const content = this.storage.load();
-          this.messenger.sendLoadContent(content, this.config);
+          this.sendStart(content);
           break;
         }
 
