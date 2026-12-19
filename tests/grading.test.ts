@@ -101,6 +101,22 @@ describe('the rules', () => {
     expect(atto.innerHTML).toBe('<p>there</p>');
     expect(comment.value).toBe('<p>there</p>');
   });
+
+  it('writes a comment into a TinyMCE that has not started yet: into the textarea now, and into the editor when it starts (it would drop content set before)', () => {
+    document.body.innerHTML = answerHtml(1, 1);
+    const comment = document.querySelector('textarea[name="q1:1_-comment"]') as HTMLTextAreaElement;
+    let content = '';
+    let started: (() => void) | null = null;
+    const editor = { initialized: false, setContent: (h: string) => { if (editor.initialized) content = h; }, save: () => { comment.value = content; }, on: (name: string, then: () => void) => { if (name === 'init') started = then; } };
+    (window as any).tinymce = { get: (id: string) => (id === comment.id ? editor : null) };
+    writeComment(comment, '<p>early</p>');
+    expect(comment.value).toBe('<p>early</p>');                                    // (what the form sends, and what the editor reads when it starts)
+    editor.initialized = true;
+    started!();
+    expect(content).toBe('<p>early</p>');
+    expect(comment.value).toBe('<p>early</p>');
+    delete (window as any).tinymce;
+  });
 });
 
 describe('testing the answers', () => {

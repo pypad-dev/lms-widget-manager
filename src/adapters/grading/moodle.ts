@@ -50,16 +50,18 @@ export function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, val
   field.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-interface TinyEditor { setContent(html: string): void; save(): void; fire?(name: string): void }
+interface TinyEditor { setContent(html: string): void; save(): void; fire?(name: string): void; initialized?: boolean; on?(name: string, then: () => void): void }
 
 /** Writes `html` into an answer's comment: through its editor when it has one (TinyMCE; Atto's editable area), and into the textarea the form sends. */
 export function writeComment(comment: HTMLTextAreaElement, html: string): void {
   const view = comment.ownerDocument.defaultView as (Window & { tinymce?: { get(id: string): TinyEditor | null } }) | null;
   const tiny = view?.tinymce?.get(comment.id) ?? null;
   if (tiny) {
-    tiny.setContent(html);
-    tiny.save();                                                                   // (the textarea the form sends)
-    tiny.fire?.('change');
+    const apply = (): void => { tiny.setContent(html); tiny.save(); tiny.fire?.('change'); };      // (save: the textarea the form sends)
+    if (tiny.initialized === false) {                                              // (an editor that has not started drops content set now: it reads the textarea when it starts, and is given the comment then)
+      setFieldValue(comment, html);
+      tiny.on?.('init', apply);
+    } else apply();
     return;
   }
   const atto = comment.ownerDocument.getElementById(`${comment.id}editable`);
