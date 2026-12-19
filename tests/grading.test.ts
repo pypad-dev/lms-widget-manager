@@ -90,7 +90,7 @@ describe('the rules', () => {
     document.body.innerHTML = answerHtml(1, 1);
     const comment = document.querySelector('textarea[name="q1:1_-comment"]') as HTMLTextAreaElement;
     let saved = '';
-    (window as any).tinymce = { get: (id: string) => (id === comment.id ? { setContent: (h: string) => { saved = h; }, save: () => { comment.value = saved; } } : null) };
+    (window as any).tinymce = { get: (id: string) => (id === comment.id ? { initialized: true, setContent: (h: string) => { saved = h; }, save: () => { comment.value = saved; } } : null) };
     writeComment(comment, '<p>hi</p>');
     expect(comment.value).toBe('<p>hi</p>');
     delete (window as any).tinymce;
@@ -107,7 +107,7 @@ describe('the rules', () => {
     const comment = document.querySelector('textarea[name="q1:1_-comment"]') as HTMLTextAreaElement;
     let content = '';
     let started: (() => void) | null = null;
-    const editor = { initialized: false, setContent: (h: string) => { if (editor.initialized) content = h; }, save: () => { comment.value = content; }, on: (name: string, then: () => void) => { if (name === 'init') started = then; } };
+    const editor: { initialized?: boolean; setContent(h: string): void; save(): void; on(name: string, then: () => void): void } = { setContent: (h: string) => { if (!editor.initialized) throw new TypeError("undefined is not an object (evaluating 'e.parser.parse')"); content = h; }, save: () => { comment.value = content; }, on: (name: string, then: () => void) => { if (name === 'init') started = then; } };
     (window as any).tinymce = { get: (id: string) => (id === comment.id ? editor : null) };
     writeComment(comment, '<p>early</p>');
     expect(comment.value).toBe('<p>early</p>');                                    // (what the form sends, and what the editor reads when it starts)

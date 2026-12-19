@@ -58,10 +58,9 @@ export function writeComment(comment: HTMLTextAreaElement, html: string): void {
   const tiny = view?.tinymce?.get(comment.id) ?? null;
   if (tiny) {
     const apply = (): void => { tiny.setContent(html); tiny.save(); tiny.fire?.('change'); };      // (save: the textarea the form sends)
-    if (tiny.initialized === false) {                                              // (an editor that has not started drops content set now: it reads the textarea when it starts, and is given the comment then)
-      setFieldValue(comment, html);
-      tiny.on?.('init', apply);
-    } else apply();
+    const later = (): void => { setFieldValue(comment, html); tiny.on?.('init', apply); };          // (it reads the textarea when it starts, and is given the comment then)
+    if (tiny.initialized !== true) { later(); return; }                            // (an editor that has not started cannot take content: TinyMCE throws, in WebKit "e.parser.parse")
+    try { apply(); } catch { later(); }
     return;
   }
   const atto = comment.ownerDocument.getElementById(`${comment.id}editable`);
