@@ -1,5 +1,6 @@
 import { IStorageAdapter } from '../../interfaces/contracts';
 import { DEFAULT_ANSWER_FORMAT, decodeAnswer, encodeAnswer, type AnswerFormat } from './answer-codecs';
+import { hostField, type HostField } from '../fields/host-field';
 
 /**
  * Storage adapter specifically designed for Moodle quiz/assignment textareas.
@@ -24,6 +25,8 @@ export class MoodleTextareaAdapter implements IStorageAdapter {
   private disconnectCallbacks: Array<() => void> = [];
   private answerFormat: AnswerFormat;
   private localBackup: boolean;
+  /** The answer box as the page draws it (a textarea, or an editor over it: src/adapters/fields/host-field.ts). */
+  private field: HostField;
 
   constructor(textarea: HTMLTextAreaElement, options: MoodleTextareaAdapterOptions = {}) {
     if (!textarea || textarea.tagName?.toLowerCase() !== 'textarea') {
@@ -31,6 +34,7 @@ export class MoodleTextareaAdapter implements IStorageAdapter {
     }
 
     this.textarea = textarea;
+    this.field = hostField(textarea);
     this.answerFormat = options.answerFormat ?? DEFAULT_ANSWER_FORMAT;
     this.localBackup = options.localBackup !== false;
     this.storageKey = this.generateStorageKey();
@@ -157,7 +161,7 @@ export class MoodleTextareaAdapter implements IStorageAdapter {
    * If the Moodle textarea is empty, attempts crash recovery from localStorage.
    */
   public load(): string {
-    const currentValue = this.textarea.value;
+    const currentValue = this.field.read();
 
     if (currentValue && currentValue.trim().length > 0) {
       return decodeAnswer(currentValue);
@@ -213,8 +217,16 @@ export class MoodleTextareaAdapter implements IStorageAdapter {
     }
 
     try {
-      const encodedContent = encodeAnswer(content, this.answerFormat);
-      this.textarea.value = encodedContent;
+      // An editor rewrites what it is given (line breaks, spaces, "<"): in a box one draws, the answer goes in base64, which it cannot change. A box that still changes a plain answer gets base64 too
+      if (this.answerFormat === 'plain' && this.field.kind !== 'textarea') this.answerFormat = 'base64';
+      let encodedContent = encodeAnswer(content, this.answerFormat);
+      let readBack = this.field.writeText(encodedContent);
+      if (decodeAnswer(readBack).replace(/\r\n/g, '\n') !== content.replace(/\r\n/g, '\n') && this.answerFormat === 'plain') {
+        console.warn('[MoodleTextareaAdapter] The answer box changed the answer as it was written: it is written in base64 from now on.');
+        this.answerFormat = 'base64';
+        encodedContent = encodeAnswer(content, this.answerFormat);
+        readBack = this.field.writeText(encodedContent);
+      }
       this.dispatchChangeEvents();
 
       // Write to localStorage backup
@@ -230,8 +242,8 @@ export class MoodleTextareaAdapter implements IStorageAdapter {
         }
       }
 
-      // Verification check: ensure textarea is still attached and actually took the value
-      const verified = this.isAttached() && this.textarea.value === encodedContent;
+      // Verification: the box is still on the page, and what reads back is the answer
+      const verified = this.isAttached() && decodeAnswer(readBack).replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n');
       if (!verified) {
         console.error('[MoodleTextareaAdapter] Verification failed: textarea value does not match content or element detached.');
         this.notifyDisconnect();

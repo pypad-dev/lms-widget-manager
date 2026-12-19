@@ -7,6 +7,7 @@
  */
 
 import type { GradingAdapter, GradingFields } from '../../grading/adapter';
+import { hostField, setFieldValue } from '../fields/host-field';
 
 export type { GradingFields };
 
@@ -43,30 +44,10 @@ export function gradingFields(doc: Document, prefix: string): GradingFields {
   return { mark: named<HTMLInputElement>('-mark'), maxMark: Number.isFinite(value) ? value : null, comment: named<HTMLTextAreaElement>('-comment') };
 }
 
-/** Puts a value in a field as if it had been typed (the form and Moodle's own scripts see the change). */
-export function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  field.value = value;
-  field.dispatchEvent(new Event('input', { bubbles: true }));
-  field.dispatchEvent(new Event('change', { bubbles: true }));
-}
+export { setFieldValue };
 
-interface TinyEditor { setContent(html: string): void; save(): void; fire?(name: string): void; initialized?: boolean; on?(name: string, then: () => void): void }
-
-/** Writes `html` into an answer's comment: through its editor when it has one (TinyMCE; Atto's editable area), and into the textarea the form sends. */
-export function writeComment(comment: HTMLTextAreaElement, html: string): void {
-  const view = comment.ownerDocument.defaultView as (Window & { tinymce?: { get(id: string): TinyEditor | null } }) | null;
-  const tiny = view?.tinymce?.get(comment.id) ?? null;
-  if (tiny) {
-    const apply = (): void => { tiny.setContent(html); tiny.save(); tiny.fire?.('change'); };      // (save: the textarea the form sends)
-    const later = (): void => { setFieldValue(comment, html); tiny.on?.('init', apply); };          // (it reads the textarea when it starts, and is given the comment then)
-    if (tiny.initialized !== true) { later(); return; }                            // (an editor that has not started cannot take content: TinyMCE throws, in WebKit "e.parser.parse")
-    try { apply(); } catch { later(); }
-    return;
-  }
-  const atto = comment.ownerDocument.getElementById(`${comment.id}editable`);
-  if (atto) atto.innerHTML = html;
-  setFieldValue(comment, html);
-}
+/** Writes `html` into an answer's comment, whatever draws it (TinyMCE, Atto, the textarea): src/adapters/fields/host-field.ts. */
+export function writeComment(comment: HTMLTextAreaElement, html: string): void { hostField(comment).writeHtml(html); }
 
 /** The author's notebook in an answer's block on the grading page: Moodle draws the question's grader information (`div.graderinfo`) in the answer's own block, and PyPad's question builder
  * puts the notebook, with the tests the author keeps from students, in a script block there. Null where there is none. */
@@ -93,7 +74,7 @@ export const moodleGradingAdapter: GradingAdapter = {
   },
   /** The question's embed carries `data-lms-grader-source="payload"`; the loader copies it to the wrapper around the widget. */
   requiresPayload: (mount) => mount.closest('[data-lms-grader-source="payload"]') !== null,
-  hasWork: (fields, only) => hasText(fields.comment?.value) || (only !== 'comment' && hasText(fields.mark?.value)),
+  hasWork: (fields, only) => hasText(fields.comment ? hostField(fields.comment).readHtml() : '') || (only !== 'comment' && hasText(fields.mark?.value)),     // (a comment is read where its editor keeps it: the textarea can be empty until the form is sent)
   setMark: (fields, mark) => { if (fields.mark) setFieldValue(fields.mark, mark); },
   setComment: (fields, html) => { if (fields.comment) writeComment(fields.comment, html); },
 };
