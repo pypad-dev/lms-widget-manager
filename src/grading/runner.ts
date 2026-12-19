@@ -38,12 +38,12 @@ export async function testAnswer(controller: WidgetController, doc: Document, op
   const mount = controller.getMountPoint();
   const fields = adapter.fieldsFor(mount, controller.getFieldName(), doc);
   if (!fields || (options.commentsOnly ? !fields.comment : !fields.mark && !fields.comment)) return { status: 'no-fields' };
-  const tests = adapter.payloadFor(mount);                                        // (the author's tests, from where the page keeps them, in place of any in the student's notebook)
+  const tests = adapter.payloadFor(mount);                                        // (the author's tests, where the page keeps them: the widget was started with them (its extension's start message), so they are only looked for here, not sent)
   if (!tests && adapter.requiresPayload?.(mount)) return { status: 'missing-tests' };   // (the question says they are there: marking from fewer would look the same, and be wrong)
   if (!options.replace && adapter.hasWork(fields, options.commentsOnly ? 'comment' : undefined)) return { status: 'kept' };     // (the marker's own work is not written over)
   let answer: ChecksAnswer;
   try {
-    answer = (await controller.control('checks', { ...(tests ? { tests } : {}), hints: COMMENT_HINTS })) as ChecksAnswer;
+    answer = (await controller.control('checks', { hints: COMMENT_HINTS })) as ChecksAnswer;
   } catch (error) {
     return { status: 'failed', reason: error instanceof Error ? error.message : String(error) };
   }

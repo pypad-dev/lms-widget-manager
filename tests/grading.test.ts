@@ -171,14 +171,13 @@ describe('the author\'s tests, and the marker\'s own work', () => {
     expect(authorNotebookIn(document.getElementById('question-2-1')!)).toBeNull();
   });
 
-  it('gives the checks request the author\'s tests when the grader information has them, and nothing otherwise', async () => {
+  it('never sends the author\'s tests with the checks request (the widget was started with them), but says which tests the mark came from', async () => {
     document.body.innerHTML = withInfo(1, `<script type="text/x-pypad-author">\n${AUTHOR}\n</script>`) + answerHtml(2, 1);
     const asked: unknown[] = [];
     const spy = (usage: number) => { const c = fake(usage, 1, CHECKS) as unknown as { control: (op: string, args?: unknown) => Promise<unknown> }; const inner = c.control; c.control = (op, args) => { asked.push(args); return inner(op); }; return c as unknown as WidgetController; };
-    await testAnswer(spy(1), document);
-    await testAnswer(spy(2), document);
-    expect(asked[0]).toEqual({ tests: '# %% [code] {"id":"t","test":"private"}\nassert 1 == 1 </script>', hints: 1 });      // (hints: how much of a marking test's hint ladder the comment may carry)
-    expect(asked[1]).toEqual({ hints: 1 });
+    expect(await testAnswer(spy(1), document)).toMatchObject({ from: 'supplied' });
+    expect(await testAnswer(spy(2), document)).toMatchObject({ from: 'template' });
+    expect(asked).toEqual([{ hints: 1 }, { hints: 1 }]);      // (hints: how much of a marking test's hint ladder the comment may carry)
   });
 
   it('leaves an answer that already has a mark or a comment as it is, unless asked to replace it', async () => {
@@ -238,7 +237,7 @@ describe('grading is an extension, and names no LMS', () => {
     let asked: unknown;
     const controller = { ...(fake(1, 1, CHECKS) as object), control: async (_op: string, args?: unknown) => { asked = args; return CHECKS; } } as unknown as WidgetController;
     expect(await testAnswer(controller, document, { adapter })).toMatchObject({ status: 'marked' });
-    expect(asked).toEqual({ tests: 'PAYLOAD', hints: 1 });
+    expect(asked).toEqual({ hints: 1 });
     expect(calls).toEqual(['mark 2', 'comment']);                                    // (1 of 2 points of 4)
   });
 
